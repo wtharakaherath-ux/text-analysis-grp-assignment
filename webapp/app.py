@@ -9,12 +9,15 @@ from transformers import pipeline, AutoTokenizer, AutoModelForSequenceClassifica
 from wordcloud import WordCloud
 import matplotlib.pyplot as plt
 from collections import Counter
+import math
 import time
 
 # Download NLTK data
 nltk.download('stopwords', quiet=True)
 nltk.download('punkt', quiet=True)
+nltk.download('punkt_tab', quiet=True)
 from nltk.corpus import stopwords
+from nltk.tokenize import sent_tokenize, word_tokenize
 
 # ── Page config ──────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -135,6 +138,34 @@ st.markdown("""
     .badge-political { background: linear-gradient(135deg, #f44336, #c62828); color: white; }
     .badge-sports { background: linear-gradient(135deg, #2196F3, #0D47A1); color: white; }
     .badge-world { background: linear-gradient(135deg, #9C27B0, #6A1B9A); color: white; }
+
+    /* Readability score badge */
+    .readability-badge {
+        display: inline-block;
+        padding: 0.4rem 1rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        margin: 0.3rem 0;
+    }
+    .readability-easy { background: linear-gradient(135deg, #4CAF50, #2E7D32); color: white; }
+    .readability-medium { background: linear-gradient(135deg, #FF9800, #E65100); color: white; }
+    .readability-hard { background: linear-gradient(135deg, #f44336, #c62828); color: white; }
+
+    /* Stat row for readability panel */
+    .stat-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.4rem 0;
+        border-bottom: 1px solid #2a2a3e;
+        color: #cccccc;
+        font-size: 0.9rem;
+    }
+    .stat-row span.val {
+        color: #667eea;
+        font-weight: 600;
+    }
     
     /* Footer */
     .footer {
@@ -206,9 +237,7 @@ st.markdown("""
         border-radius: 10px;
         color: #ffffff;
     }
-    .stInfo p {
-        color: #ffffff;
-    }
+    .stInfo p { color: #ffffff; }
     
     /* Success box styling */
     .stSuccess {
@@ -217,9 +246,7 @@ st.markdown("""
         border-radius: 10px;
         color: #4CAF50;
     }
-    .stSuccess p {
-        color: #4CAF50;
-    }
+    .stSuccess p { color: #4CAF50; }
     
     /* Warning box styling */
     .stWarning {
@@ -228,9 +255,7 @@ st.markdown("""
         border-radius: 10px;
         color: #FF9800;
     }
-    .stWarning p {
-        color: #FF9800;
-    }
+    .stWarning p { color: #FF9800; }
     
     /* Error box styling */
     .stError {
@@ -239,9 +264,7 @@ st.markdown("""
         border-radius: 10px;
         color: #f44336;
     }
-    .stError p {
-        color: #f44336;
-    }
+    .stError p { color: #f44336; }
     
     /* Expander styling */
     .streamlit-expanderHeader {
@@ -250,31 +273,16 @@ st.markdown("""
         border-radius: 10px;
         color: #ffffff;
     }
-    .streamlit-expanderHeader:hover {
-        border-color: #667eea;
-    }
+    .streamlit-expanderHeader:hover { border-color: #667eea; }
     
     /* Dataframe styling */
-    .dataframe {
-        background: rgba(15, 15, 26, 0.8);
-        color: #ffffff;
-    }
-    .dataframe th {
-        background: #1a1a2e;
-        color: #667eea;
-    }
-    .dataframe td {
-        color: #ffffff;
-    }
+    .dataframe { background: rgba(15, 15, 26, 0.8); color: #ffffff; }
+    .dataframe th { background: #1a1a2e; color: #667eea; }
+    .dataframe td { color: #ffffff; }
     
     /* Metric styling */
-    [data-testid="stMetricValue"] {
-        color: #667eea;
-        font-size: 1.8rem;
-    }
-    [data-testid="stMetricLabel"] {
-        color: #ffffff;
-    }
+    [data-testid="stMetricValue"] { color: #667eea; font-size: 1.8rem; }
+    [data-testid="stMetricLabel"] { color: #ffffff; }
     
     /* Sidebar styling */
     .css-1d391kg, [data-testid="stSidebar"] {
@@ -283,20 +291,12 @@ st.markdown("""
     }
     
     /* Sidebar text */
-    .sidebar-content {
-        color: #ffffff;
-    }
-    [data-testid="stSidebar"] .stMarkdown {
-        color: #ffffff;
-    }
-    [data-testid="stSidebar"] p {
-        color: #cccccc;
-    }
-    [data-testid="stSidebar"] h1, 
-    [data-testid="stSidebar"] h2, 
-    [data-testid="stSidebar"] h3 {
-        color: #ffffff;
-    }
+    .sidebar-content { color: #ffffff; }
+    [data-testid="stSidebar"] .stMarkdown { color: #ffffff; }
+    [data-testid="stSidebar"] p { color: #cccccc; }
+    [data-testid="stSidebar"] h1,
+    [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 { color: #ffffff; }
     
     /* Selectbox styling */
     .stSelectbox select {
@@ -305,22 +305,14 @@ st.markdown("""
         border-radius: 10px;
         color: #ffffff;
     }
-    .stSelectbox label {
-        color: #ffffff !important;
-    }
+    .stSelectbox label { color: #ffffff !important; }
     
     /* Radio button styling */
-    .stRadio label {
-        color: #ffffff !important;
-    }
+    .stRadio label { color: #ffffff !important; }
     
     /* Markdown text in main area */
-    .stMarkdown p {
-        color: #e0e0e0;
-    }
-    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {
-        color: #ffffff;
-    }
+    .stMarkdown p { color: #e0e0e0; }
+    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 { color: #ffffff; }
     
     /* Download button text */
     .stDownloadButton button {
@@ -329,33 +321,134 @@ st.markdown("""
     }
     
     /* Progress bar styling */
-    .stProgress > div > div {
-        background-color: #667eea;
-    }
+    .stProgress > div > div { background-color: #667eea; }
     
     /* Spinner text */
-    .stSpinner > div {
-        color: #ffffff;
-    }
+    .stSpinner > div { color: #ffffff; }
 </style>
 """, unsafe_allow_html=True)
 
-# ── Sidebar with info ────────────────────────────────────────────────────────
+# ── Readability helpers ───────────────────────────────────────────────────────
+
+def count_syllables(word):
+    """Estimate syllable count for a word."""
+    word = word.lower().strip(".,!?;:")
+    if len(word) <= 3:
+        return 1
+    vowels = "aeiouy"
+    count = 0
+    prev_vowel = False
+    for ch in word:
+        is_v = ch in vowels
+        if is_v and not prev_vowel:
+            count += 1
+        prev_vowel = is_v
+    if word.endswith("e"):
+        count -= 1
+    return max(1, count)
+
+def compute_text_stats(text):
+    """Return a dict of readability & text statistics."""
+    if not text or not text.strip():
+        return None
+
+    try:
+        sentences = sent_tokenize(text)
+    except Exception:
+        sentences = re.split(r'[.!?]+', text)
+        sentences = [s.strip() for s in sentences if s.strip()]
+
+    words_raw = re.findall(r'\b[a-zA-Z]+\b', text)
+    words = words_raw  # keep all for syllable count
+    chars_no_space = len(re.sub(r'\s', '', text))
+
+    num_sentences = max(len(sentences), 1)
+    num_words = max(len(words), 1)
+    num_chars = len(text)
+
+    # Syllables
+    syllable_counts = [count_syllables(w) for w in words]
+    total_syllables = sum(syllable_counts)
+
+    # Complex words: 3+ syllables
+    complex_words = sum(1 for s in syllable_counts if s >= 3)
+
+    # Avg metrics
+    avg_word_len = sum(len(w) for w in words) / num_words
+    avg_sentence_len = num_words / num_sentences
+    avg_syllables_per_word = total_syllables / num_words
+
+    # Flesch Reading Ease: 206.835 - 1.015*(words/sentences) - 84.6*(syllables/words)
+    flesch = 206.835 - 1.015 * avg_sentence_len - 84.6 * avg_syllables_per_word
+    flesch = max(0, min(100, flesch))
+
+    # Flesch-Kincaid Grade Level
+    fk_grade = 0.39 * avg_sentence_len + 11.8 * avg_syllables_per_word - 15.59
+    fk_grade = max(0, fk_grade)
+
+    # Gunning Fog Index
+    fog = 0.4 * (avg_sentence_len + 100 * complex_words / num_words)
+
+    # Unique words / vocabulary richness
+    unique_words = len(set(w.lower() for w in words))
+    vocab_richness = unique_words / num_words * 100
+
+    # Estimated reading time (avg 200 wpm)
+    reading_time_sec = (num_words / 200) * 60
+
+    # Flesch label
+    if flesch >= 70:
+        ease_label = "Easy"
+        ease_class = "easy"
+    elif flesch >= 50:
+        ease_label = "Moderate"
+        ease_class = "medium"
+    else:
+        ease_label = "Difficult"
+        ease_class = "hard"
+
+    return {
+        "num_chars": num_chars,
+        "chars_no_space": chars_no_space,
+        "num_words": num_words,
+        "num_sentences": num_sentences,
+        "unique_words": unique_words,
+        "vocab_richness": round(vocab_richness, 1),
+        "avg_word_len": round(avg_word_len, 2),
+        "avg_sentence_len": round(avg_sentence_len, 1),
+        "avg_syllables_per_word": round(avg_syllables_per_word, 2),
+        "total_syllables": total_syllables,
+        "complex_words": complex_words,
+        "flesch": round(flesch, 1),
+        "fk_grade": round(fk_grade, 1),
+        "fog": round(fog, 1),
+        "reading_time_sec": reading_time_sec,
+        "ease_label": ease_label,
+        "ease_class": ease_class,
+    }
+
+def fmt_reading_time(seconds):
+    if seconds < 60:
+        return f"{int(seconds)}s"
+    return f"{int(seconds // 60)}m {int(seconds % 60)}s"
+
+# ── Sidebar ──────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("## 📊 Dashboard")
     st.markdown("---")
-    
+
     st.markdown("### 📌 About")
     st.info("""
     **Daily Mirror News Analyser** helps you to:
     - 🏷️ Classify news into 5 categories
     - ❓ Answer questions about news content
     - ☁️ Generate insightful word clouds
+    - 📐 Analyse text readability & stats
     """)
-    
+
     st.markdown("---")
     st.markdown("### 🏷️ Categories")
-    
+
     categories_info = {
         "Business": "💰 Financial & economic news",
         "Opinion": "💭 Editorials & viewpoints",
@@ -363,10 +456,10 @@ with st.sidebar:
         "Sports": "⚽ Sports events & updates",
         "World news": "🌍 International affairs"
     }
-    
+
     for cat, desc in categories_info.items():
         st.markdown(f"**{cat}** - *{desc}*")
-    
+
     st.markdown("---")
     st.markdown("### 🚀 Features")
     st.markdown("""
@@ -375,15 +468,154 @@ with st.sidebar:
     - ✅ Interactive word clouds
     - ✅ Download results
     - ✅ Category analytics
+    - ✅ Readability & text stats
     """)
 
-# ── Main Header  ─────────────────────────────────────
-st.markdown("""
-<div class="main-header">
-    <h1>📰 Daily Mirror News Analyser</h1>
-    <p>News Classification & Question Answering System</p>
-</div>
-""", unsafe_allow_html=True)
+    # ── NEW: Readability & Text Stats Panel ──────────────────────────────────
+    st.markdown("---")
+    st.markdown("### 📐 Readability & Text Stats")
+    st.markdown(
+        "<p style='color:#aaaaaa; font-size:0.85rem;'>Paste any article snippet below to instantly analyse its readability.</p>",
+        unsafe_allow_html=True,
+    )
+
+    sidebar_text = st.text_area(
+        "Article text",
+        height=140,
+        placeholder="Paste a news article here…",
+        key="sidebar_readability_input",
+        label_visibility="collapsed",
+    )
+
+    analyse_btn = st.button("📐 Analyse Text", use_container_width=True, key="sidebar_analyse_btn")
+
+    if analyse_btn:
+        if not sidebar_text.strip():
+            st.warning("⚠️ Please paste some text first.")
+        else:
+            stats = compute_text_stats(sidebar_text)
+            if stats is None:
+                st.error("Could not parse the text.")
+            else:
+                # ── Flesch badge ─────────────────────────────────────────────
+                st.markdown(
+                    f"""<div class="readability-badge readability-{stats['ease_class']}">
+                        {stats['ease_label']} Read &nbsp;·&nbsp; Flesch {stats['flesch']}
+                    </div>""",
+                    unsafe_allow_html=True,
+                )
+
+                # ── Gauges row ────────────────────────────────────────────────
+                g1, g2 = st.columns(2)
+                with g1:
+                    st.metric("🎓 FK Grade", stats["fk_grade"], help="Flesch-Kincaid Grade Level")
+                with g2:
+                    st.metric("🌫️ Fog Index", stats["fog"], help="Gunning Fog Index")
+
+                # ── Detail stats ──────────────────────────────────────────────
+                rows = [
+                    ("Characters", f"{stats['num_chars']:,}"),
+                    ("Words", f"{stats['num_words']:,}"),
+                    ("Sentences", f"{stats['num_sentences']:,}"),
+                    ("Unique words", f"{stats['unique_words']:,}"),
+                    ("Vocabulary richness", f"{stats['vocab_richness']}%"),
+                    ("Avg word length", f"{stats['avg_word_len']} chars"),
+                    ("Avg sentence length", f"{stats['avg_sentence_len']} words"),
+                    ("Avg syllables/word", f"{stats['avg_syllables_per_word']}"),
+                    ("Complex words (3+ syl.)", f"{stats['complex_words']}"),
+                    ("Est. reading time", fmt_reading_time(stats["reading_time_sec"])),
+                ]
+
+                html_rows = "".join(
+                    f'<div class="stat-row"><span>{label}</span><span class="val">{value}</span></div>'
+                    for label, value in rows
+                )
+                st.markdown(
+                    f'<div style="margin-top:0.5rem;">{html_rows}</div>',
+                    unsafe_allow_html=True,
+                )
+
+                # ── Mini bar chart: sentence length distribution ───────────────
+                try:
+                    sentences_list = sent_tokenize(sidebar_text)
+                except Exception:
+                    sentences_list = re.split(r'[.!?]+', sidebar_text)
+                    sentences_list = [s.strip() for s in sentences_list if s.strip()]
+
+                sent_lengths = [len(re.findall(r'\b[a-zA-Z]+\b', s)) for s in sentences_list if s.strip()]
+
+                if len(sent_lengths) >= 2:
+                    st.markdown(
+                        "<p style='color:#aaaaaa; font-size:0.8rem; margin-top:0.8rem;'>📊 Sentence length distribution</p>",
+                        unsafe_allow_html=True,
+                    )
+                    fig_bar = go.Figure(go.Bar(
+                        x=list(range(1, len(sent_lengths) + 1)),
+                        y=sent_lengths,
+                        marker=dict(
+                            color=sent_lengths,
+                            colorscale="Viridis",
+                            showscale=False,
+                        ),
+                    ))
+                    fig_bar.update_layout(
+                        height=180,
+                        margin=dict(l=10, r=10, t=10, b=20),
+                        paper_bgcolor="rgba(0,0,0,0)",
+                        plot_bgcolor="rgba(0,0,0,0)",
+                        xaxis=dict(
+                            title="Sentence #",
+                            color="#888",
+                            tickfont=dict(size=9),
+                            gridcolor="#2a2a3e",
+                        ),
+                        yaxis=dict(
+                            title="Words",
+                            color="#888",
+                            tickfont=dict(size=9),
+                            gridcolor="#2a2a3e",
+                        ),
+                    )
+                    st.plotly_chart(fig_bar, use_container_width=True, config={"displayModeBar": False})
+
+                # ── Flesch gauge ──────────────────────────────────────────────
+                fig_gauge = go.Figure(go.Indicator(
+                    mode="gauge+number",
+                    value=stats["flesch"],
+                    number={"font": {"color": "#667eea", "size": 24}},
+                    gauge={
+                        "axis": {"range": [0, 100], "tickcolor": "#888", "tickfont": {"size": 9}},
+                        "bar": {"color": "#667eea"},
+                        "bgcolor": "#1a1a2e",
+                        "steps": [
+                            {"range": [0, 30], "color": "#c62828"},
+                            {"range": [30, 50], "color": "#E65100"},
+                            {"range": [50, 70], "color": "#FF9800"},
+                            {"range": [70, 100], "color": "#2E7D32"},
+                        ],
+                        "threshold": {
+                            "line": {"color": "white", "width": 2},
+                            "thickness": 0.75,
+                            "value": stats["flesch"],
+                        },
+                    },
+                    title={"text": "Flesch Reading Ease", "font": {"color": "#aaaaaa", "size": 11}},
+                ))
+                fig_gauge.update_layout(
+                    height=180,
+                    margin=dict(l=10, r=10, t=30, b=10),
+                    paper_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#ffffff"),
+                )
+                st.plotly_chart(fig_gauge, use_container_width=True, config={"displayModeBar": False})
+
+    # ── Performance info ──────────────────────────────────────────────────────
+    st.markdown("---")
+    st.markdown("### ⚡ Performance")
+    st.markdown("- Model: DistilBERT")
+    st.markdown("- Categories: 5")
+    st.markdown("- Max length: 512 tokens")
+
 
 # ── Preprocessing function ────────────────────────────────────────────────────
 STOP_WORDS = set(stopwords.words('english'))
@@ -434,7 +666,6 @@ LABEL_MAP = {
     "LABEL_4": "World news",
 }
 
-# Color mapping for categories
 COLOR_MAP = {
     "Business": "#4CAF50",
     "Opinion": "#FF9800",
@@ -442,6 +673,14 @@ COLOR_MAP = {
     "Sports": "#2196F3",
     "World news": "#9C27B0"
 }
+
+# ── Main Header ───────────────────────────────────────────────────────────────
+st.markdown("""
+<div class="main-header">
+    <h1>📰 Daily Mirror News Analyser</h1>
+    <p>News Classification & Question Answering System</p>
+</div>
+""", unsafe_allow_html=True)
 
 # ── Layout: Two columns for main components ───────────────────────────────────
 col1, col2 = st.columns([1, 1], gap="large")
@@ -451,23 +690,22 @@ col1, col2 = st.columns([1, 1], gap="large")
 # ═══════════════════════════════════════════════════════════════════════════════
 with col1:
     st.markdown('<div class="section-header">📂 News Classification</div>', unsafe_allow_html=True)
-    
+
     st.markdown("""
     <div class="card">
         <h4>📤 Upload CSV File</h4>
         <p>Upload a CSV file with a <code>content</code> column containing news articles.</p>
     </div>
     """, unsafe_allow_html=True)
-    
+
     uploaded_file = st.file_uploader("Choose CSV file", type=["csv"], label_visibility="collapsed")
 
     if uploaded_file:
         df = pd.read_csv(uploaded_file)
-        
+
         if 'content' not in df.columns:
             st.error("❌ Error: CSV must contain a 'content' column")
         else:
-            # Show file info
             col_info1, col_info2, col_info3 = st.columns(3)
             with col_info1:
                 st.metric("📄 Total Records", len(df))
@@ -476,19 +714,19 @@ with col1:
             with col_info3:
                 avg_length = df['content'].astype(str).str.len().mean()
                 st.metric("📏 Avg Length", f"{avg_length:.0f} chars")
-            
+
             st.markdown("#### 📋 Data Preview")
             st.dataframe(df[['content']].head(3), use_container_width=True)
-            
+
             if st.button("🚀 Start Classification", use_container_width=True):
                 with st.spinner("🔮 Analyzing news articles... This may take a moment"):
                     classifier = load_classifier()
                     df['clean_content'] = df['content'].apply(preprocess)
-                    
+
                     labels = []
                     progress_bar = st.progress(0)
                     status_text = st.empty()
-                    
+
                     for i, text in enumerate(df['clean_content']):
                         status_text.text(f"Processing article {i+1} of {len(df)}...")
                         if text.strip():
@@ -498,18 +736,16 @@ with col1:
                         else:
                             labels.append("Unknown")
                         progress_bar.progress((i + 1) / len(df))
-                    
+
                     status_text.text("✅ Classification complete!")
                     df['predicted_category'] = labels
                     df_out = df.drop(columns=['clean_content'], errors='ignore')
-                    
-                    # Show results with visualizations
+
                     st.success("✅ Classification Complete!")
-                    
-                    # Category distribution chart
+
                     st.markdown("#### 📊 Category Distribution")
                     category_counts = df_out['predicted_category'].value_counts()
-                    
+
                     fig = px.pie(
                         values=category_counts.values,
                         names=category_counts.index,
@@ -519,19 +755,17 @@ with col1:
                         hole=0.4
                     )
                     fig.update_layout(
-                        showlegend=True, 
+                        showlegend=True,
                         height=400,
                         paper_bgcolor='rgba(0,0,0,0)',
                         plot_bgcolor='rgba(0,0,0,0)',
                         font=dict(color='white')
                     )
                     st.plotly_chart(fig, use_container_width=True)
-                    
-                    # Results table
+
                     st.markdown("#### 📋 Classification Results")
                     st.dataframe(df_out[['content', 'predicted_category']].head(10), use_container_width=True)
-                    
-                    # Download button
+
                     csv_bytes = df_out.to_csv(index=False).encode('utf-8')
                     st.download_button(
                         label="💾 Download Results (output.csv)",
@@ -540,8 +774,7 @@ with col1:
                         mime="text/csv",
                         use_container_width=True
                     )
-                    
-                    # Store for word cloud
+
                     st.session_state['classified_df'] = df_out
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -549,15 +782,14 @@ with col1:
 # ═══════════════════════════════════════════════════════════════════════════════
 with col2:
     st.markdown('<div class="section-header">🤖 Question Answering</div>', unsafe_allow_html=True)
-    
+
     st.markdown("""
     <div class="card">
         <h4>❓ Ask Questions About News</h4>
         <p>Paste any news article and ask questions to extract key information.</p>
     </div>
     """, unsafe_allow_html=True)
-    
-    # Example suggestions
+
     with st.expander("💡 Example Questions"):
         st.markdown("""
         - **Who** is mentioned in the article?
@@ -566,20 +798,20 @@ with col2:
         - **Where** did it take place?
         - **Why** did this happen?
         """)
-    
+
     context = st.text_area(
         "📝 News Article Content",
         height=200,
         placeholder="Paste the news article text here...",
         help="Paste the full news article you want to ask questions about"
     )
-    
+
     question = st.text_input(
         "❓ Your Question",
         placeholder="e.g., Who won the match? What happened?",
         help="Ask a specific question about the news article"
     )
-    
+
     if st.button("🔍 Get Answer", use_container_width=True):
         if not context.strip():
             st.warning("⚠️ Please paste some news content first.")
@@ -590,8 +822,7 @@ with col2:
                 try:
                     qa_model, qa_tokenizer = load_qa()
                     answer = get_answer(question, context, qa_model, qa_tokenizer)
-                    
-                    # Display answer in a nice card
+
                     st.markdown(f"""
                     <div style="background: rgba(30, 30, 46, 0.6); backdrop-filter: blur(10px); border-radius: 15px; padding: 1.5rem; margin-top: 1rem; border: 1px solid #667eea;">
                         <h4 style="color: #667eea; margin-bottom: 0.5rem;">📌 Answer</h4>
@@ -616,22 +847,22 @@ with wc_col1:
         <p>Visualize the most frequent words in your news articles.</p>
     </div>
     """, unsafe_allow_html=True)
-    
+
     wc_source = st.radio(
         "Select text source:",
         ["📊 Classified Data", "✏️ Custom Text"],
         help="Choose where to get the text for word cloud"
     )
-    
+
     if wc_source == "📊 Classified Data":
         if 'classified_df' in st.session_state:
             df_wc = st.session_state['classified_df']
             categories = ["All"] + sorted(df_wc['predicted_category'].unique().tolist())
             selected_category = st.selectbox("Filter by category:", categories)
-            
+
             if selected_category != "All":
                 df_wc = df_wc[df_wc['predicted_category'] == selected_category]
-            
+
             wc_text = " ".join(df_wc['content'].dropna().astype(str).tolist())
             st.info(f"📊 Using {len(df_wc)} articles from {selected_category if selected_category != 'All' else 'all categories'}")
         else:
@@ -642,7 +873,7 @@ with wc_col1:
         wc_text = custom_text
         if wc_text:
             st.info(f"📝 Using {len(wc_text.split())} words")
-    
+
     generate_button = st.button("✨ Generate Word Cloud", use_container_width=True)
 
 with wc_col2:
@@ -653,7 +884,6 @@ with wc_col2:
             with st.spinner("🎨 Creating word cloud..."):
                 clean = preprocess(wc_text)
                 if clean.strip():
-                    # Generate word cloud
                     wc = WordCloud(
                         width=800,
                         height=450,
@@ -663,19 +893,15 @@ with wc_col2:
                         contour_width=1,
                         contour_color='#667eea'
                     ).generate(clean)
-                    
-                    # Create figure
+
                     fig, ax = plt.subplots(figsize=(12, 6))
                     fig.patch.set_facecolor('#1e1e2e')
                     ax.imshow(wc, interpolation='bilinear')
                     ax.axis('off')
-                    
-                    # Add title
                     ax.set_title("Word Cloud Visualization", color='#667eea', fontsize=14, pad=20)
-                    
+
                     st.pyplot(fig)
-                    
-                    # Show top words
+
                     words = clean.split()
                     word_counts = Counter(words).most_common(10)
                     st.markdown("#### 📊 Top 10 Words")
@@ -693,10 +919,3 @@ st.markdown("""
     <p>Daily Mirror News Analyser | Text Analytics Project</p>
 </div>
 """, unsafe_allow_html=True)
-
-# Show processing time in sidebar
-st.sidebar.markdown("---")
-st.sidebar.markdown("### ⚡ Performance")
-st.sidebar.markdown(f"- Model: DistilBERT")
-st.sidebar.markdown(f"- Categories: 5")
-st.sidebar.markdown(f"- Max length: 512 tokens")
