@@ -70,9 +70,23 @@ def load_classifier():
     return pipeline("text-classification", model=model, tokenizer=tokenizer, truncation=True, max_length=512)
 
 # ── Load QA model ─────────────────────────────────────────────────────────────
+# Load QA model
 @st.cache_resource
 def load_qa():
-    return pipeline("question-answering", model="deepset/roberta-base-squad2")
+    from transformers import AutoModelForQuestionAnswering, AutoTokenizer
+    model_name = "distilbert-base-cased-distilled-squad"
+    model = AutoModelForQuestionAnswering.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    return model, tokenizer
+
+def get_answer(question, context, model, tokenizer):
+    inputs = tokenizer(question, context, return_tensors="pt", truncation=True, max_length=512)
+    with torch.no_grad():
+        outputs = model(**inputs)
+    answer_start = torch.argmax(outputs.start_logits)
+    answer_end = torch.argmax(outputs.end_logits) + 1
+    answer = tokenizer.decode(inputs['input_ids'][0][answer_start:answer_end])
+    return answer if answer.strip() else "No answer found"
 
 # ── Label mapping (match your training labels) ────────────────────────────────
 LABEL_MAP = {
@@ -148,10 +162,9 @@ with col2:
             st.warning("Please enter a question.")
         else:
             with st.spinner("Finding answer..."):
-                qa = load_qa()
-                result = qa(question=question, context=context)
-                st.success(f"**Answer:** {result['answer']}")
-                st.caption(f"Confidence: {result['score']:.2%}")
+                qa_model, qa_tokenizer = load_qa()
+                answer = get_answer(question, context, qa_model, qa_tokenizer)
+                st.success(f"**Answer:** {answer}")
 
 # ── COMPONENT 3: Word Cloud ────────────────────────────────────────────────────
 st.markdown("---")
