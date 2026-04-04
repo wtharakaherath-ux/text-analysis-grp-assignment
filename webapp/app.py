@@ -64,7 +64,7 @@ def preprocess(text):
 # ── Load classification model ─────────────────────────────────────────────────
 @st.cache_resource
 def load_classifier():
-    model_name = "jayanilakshika/results"   # <-- your fine-tuned model
+    model_name = "Nethmiii/results"   # <-- your fine-tuned model
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForSequenceClassification.from_pretrained(model_name)
     return pipeline("text-classification", model=model, tokenizer=tokenizer, truncation=True, max_length=512)
