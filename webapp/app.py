@@ -377,7 +377,7 @@ with st.sidebar:
     - ✅ Category analytics
     """)
 
-# ── Main Header (REMOVED AI-Powered text) ─────────────────────────────────────
+# ── Main Header  ─────────────────────────────────────
 st.markdown("""
 <div class="main-header">
     <h1>📰 Daily Mirror News Analyser</h1>
